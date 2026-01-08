@@ -1,0 +1,135 @@
+recipe:
+  name: guided-start
+  version: 1.0.0
+  description: |
+    A structured workflow for starting new projects or significant features.
+    Guides you through requirements gathering, planning, and approval before implementation.
+    
+    Use this when you want formal checkpoints, or for team processes that require
+    explicit approval before work begins.
+
+# Input: what the user initially asked for
+input:
+  initial_request:
+    type: string
+    description: The user's initial request or project idea
+    required: true
+
+stages:
+  # Stage 1: Gather and clarify requirements
+  - name: clarify
+    description: Understand what the user actually needs
+    steps:
+      - id: gather-requirements
+        agent: new-user-assistant:clarifier
+        prompt: |
+          The user said: "{{initial_request}}"
+          
+          Your job is to understand what they actually need. Ask clarifying questions
+          to understand:
+          - What problem this solves
+          - Who will use it
+          - What success looks like
+          - What's explicitly out of scope
+          
+          Return structured requirements when you have enough information.
+        output: requirements
+    
+    # Require approval before moving to planning
+    approval:
+      required: true
+      message: |
+        ## Requirements Gathered
+        
+        Please review the requirements above. 
+        
+        - **Approve** if they capture what you want
+        - **Deny** if something is wrong or missing (you can add feedback)
+
+  # Stage 2: Create implementation plan
+  - name: plan
+    description: Design the approach and create a concrete plan
+    steps:
+      - id: create-plan
+        agent: foundation:zen-architect
+        prompt: |
+          Based on these requirements:
+          
+          {{stages.clarify.requirements}}
+          
+          Create an implementation plan that includes:
+          1. High-level approach (1-2 paragraphs)
+          2. Breakdown of tasks (ordered list)
+          3. Acceptance criteria for each major deliverable
+          4. Risks or uncertainties to flag
+          5. Estimated complexity (small/medium/large)
+          
+          Be specific enough that another developer could follow the plan.
+        output: plan
+    
+    # Require approval before implementation
+    approval:
+      required: true
+      message: |
+        ## Implementation Plan Ready
+        
+        Please review the plan above.
+        
+        - **Approve** to begin implementation
+        - **Deny** if the approach isn't what you want (you can redirect)
+
+  # Stage 3: Implementation
+  - name: build
+    description: Execute the plan and build the solution
+    steps:
+      - id: implement
+        agent: foundation:modular-builder
+        prompt: |
+          Implement according to this plan:
+          
+          {{stages.plan.plan}}
+          
+          Original requirements:
+          {{stages.clarify.requirements}}
+          
+          Instructions:
+          1. Use the todo tool to track each task from the plan
+          2. Implement each task, marking todos as you go
+          3. After each major piece, verify it works (run tests, demonstrate behavior)
+          4. When complete, verify ALL acceptance criteria with evidence
+          
+          Do not claim completion without verification.
+        output: implementation_result
+
+      - id: verify
+        prompt: |
+          Implementation is complete. Now verify against acceptance criteria.
+          
+          Requirements:
+          {{stages.clarify.requirements}}
+          
+          For each acceptance criterion:
+          1. State the criterion
+          2. Show evidence it's met (test output, demonstration, etc.)
+          3. Mark as PASS or FAIL
+          
+          Be honest - if something doesn't work, say so.
+        output: verification_report
+    
+    # Final approval before marking complete
+    approval:
+      required: true
+      message: |
+        ## Implementation Complete
+        
+        Please review the implementation and verification report.
+        
+        - **Approve** if the work meets your needs
+        - **Deny** if adjustments are needed
+
+# What to do on errors
+on_error:
+  strategy: pause
+  message: |
+    An error occurred during the workflow. The session has been paused.
+    You can review what happened and decide whether to resume or start over.

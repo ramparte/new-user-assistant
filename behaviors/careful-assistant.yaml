@@ -1,0 +1,24 @@
+bundle:
+  name: careful-assistant-behavior
+  version: 1.0.0
+  description: Enforces careful, user-friendly patterns - understanding before action, verified results, recoverable sessions
+
+# Include the clarifier agent for requirements gathering
+agents:
+  include:
+    - new-user-assistant:clarifier
+
+# Use foundation's todo-reminder to enforce planning visibility
+hooks:
+  - module: hooks-todo-reminder
+    source: git+https://github.com/microsoft/amplifier-module-hooks-todo-reminder@main
+    config:
+      inject_role: user
+      priority: 10
+
+# Load all the careful assistant context
+context:
+  include:
+    - new-user-assistant:context/careful-instructions.md
+    - new-user-assistant:context/readiness-checklist.md
+    - new-user-assistant:context/testing-discipline.md
